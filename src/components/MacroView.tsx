@@ -7,7 +7,16 @@ import { getScheduleForDate } from '@/lib/schedule';
 interface Props {
   today: string;
   plannerStore: Record<string, string[]>;
-  weeklyGoals: { get: (w: WeekKey) => WeekGoalData; toggleNoSodaDay: (w: WeekKey, d: string) => void; addGymSession: (w: WeekKey) => void; removeGymSession: (w: WeekKey) => void };
+  weeklyGoals: {
+    get: (w: WeekKey) => WeekGoalData;
+    toggleNoSodaDay: (w: WeekKey, d: string) => void;
+    addGymSession: (w: WeekKey) => void;
+    removeGymSession: (w: WeekKey) => void;
+    addBookPages: (w: WeekKey, p: number) => void;
+    removeBookPages: (w: WeekKey, p: number) => void;
+    addMeditation: (w: WeekKey) => void;
+    removeMeditation: (w: WeekKey) => void;
+  };
   onSelectDay: (date: string) => void;
 }
 
@@ -16,6 +25,37 @@ function getDayCompletion(dateStr: string, store: Record<string, string[]>): { d
   if (!blocks) return null;
   const active = blocks.filter(b => b.type !== 'off');
   return { done: (store[dateStr] ?? []).length, total: active.length };
+}
+
+function MacroCounterRow({ emoji, label, value, target, done, onAdd, onRemove }: {
+  emoji: string; label: string; value: number; target: number; done: boolean;
+  onAdd: () => void; onRemove: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center gap-2">
+        <span>{emoji}</span>
+        <div>
+          <p className="text-xs font-medium text-gray-700">{label}</p>
+          <p className={`text-xs ${done ? 'text-green-600 font-medium' : 'text-gray-400'}`}>
+            {value}/{target} {done ? '✓' : ''}
+          </p>
+        </div>
+      </div>
+      <div className="flex items-center gap-2">
+        <button onClick={onRemove} disabled={value === 0}
+          className="w-6 h-6 rounded-md bg-gray-100 text-gray-500 font-bold text-sm flex items-center justify-center hover:bg-gray-200 disabled:opacity-30 transition-all">−</button>
+        <div className="flex gap-1">
+          {Array.from({ length: target }, (_, i) => (
+            <div key={i} className={`w-3 h-3 rounded-full border-2 transition-all ${value > i ? 'bg-violet-500 border-violet-500' : 'border-gray-300'}`} />
+          ))}
+          {value > target && <span className="text-xs text-violet-600 font-bold">+{value - target}</span>}
+        </div>
+        <button onClick={onAdd}
+          className="w-6 h-6 rounded-md bg-violet-100 text-violet-600 font-bold text-sm flex items-center justify-center hover:bg-violet-200 transition-all">+</button>
+      </div>
+    </div>
+  );
 }
 
 function DayDot({ date, today, store, onClick }: { date: string; today: string; store: Record<string, string[]>; onClick: () => void }) {
@@ -96,6 +136,8 @@ export function MacroView({ today, plannerStore, weeklyGoals, onSelectDay }: Pro
         const weekPct = weekTotal > 0 ? Math.round((weekDone / weekTotal) * 100) : 0;
 
         const gymDone = wData.gymSessions >= 2;
+        const bookDone = wData.bookPages >= 20;
+        const meditationDone = wData.meditationSessions >= 3;
         const sodaPct = Math.round((wData.noSodaDays.length / 5) * 100);
 
         return (
@@ -187,40 +229,39 @@ export function MacroView({ today, plannerStore, weeklyGoals, onSelectDay }: Pro
                 </div>
 
                 {/* Gym */}
+                <MacroCounterRow
+                  emoji="🏋️" label="Atividade física" value={wData.gymSessions} target={2} done={gymDone}
+                  onAdd={() => weeklyGoals.addGymSession(wk)} onRemove={() => weeklyGoals.removeGymSession(wk)}
+                />
+
+                {/* Book pages */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span>🏋️</span>
+                    <span>📖</span>
                     <div>
-                      <p className="text-xs font-medium text-gray-700">Atividade física</p>
-                      <p className={`text-xs ${gymDone ? 'text-green-600 font-medium' : 'text-gray-400'}`}>
-                        {wData.gymSessions}/2 sessões {gymDone ? '✓' : ''}
+                      <p className="text-xs font-medium text-gray-700">Leitura</p>
+                      <p className={`text-xs ${bookDone ? 'text-green-600 font-medium' : 'text-gray-400'}`}>
+                        {wData.bookPages}/20 páginas {bookDone ? '✓' : ''}
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => weeklyGoals.removeGymSession(wk)}
-                      disabled={wData.gymSessions === 0}
-                      className="w-6 h-6 rounded-md bg-gray-100 text-gray-500 font-bold text-sm flex items-center justify-center hover:bg-gray-200 disabled:opacity-30 transition-all"
-                    >
-                      −
-                    </button>
-                    <div className="flex gap-1">
-                      {[1, 2].map(n => (
-                        <div key={n} className={`w-3 h-3 rounded-full border-2 transition-all ${wData.gymSessions >= n ? 'bg-violet-500 border-violet-500' : 'border-gray-300'}`} />
-                      ))}
-                      {wData.gymSessions > 2 && (
-                        <span className="text-xs text-violet-600 font-bold">+{wData.gymSessions - 2}</span>
-                      )}
+                    <button onClick={() => weeklyGoals.removeBookPages(wk, 5)} disabled={wData.bookPages === 0}
+                      className="w-6 h-6 rounded-md bg-gray-100 text-gray-500 font-bold text-sm flex items-center justify-center hover:bg-gray-200 disabled:opacity-30 transition-all">−</button>
+                    <div className="w-16 bg-gray-100 rounded-full h-1.5">
+                      <div className={`h-1.5 rounded-full transition-all ${bookDone ? 'bg-green-400' : 'bg-violet-400'}`}
+                        style={{ width: `${Math.min(100, Math.round((wData.bookPages / 20) * 100))}%` }} />
                     </div>
-                    <button
-                      onClick={() => weeklyGoals.addGymSession(wk)}
-                      className="w-6 h-6 rounded-md bg-violet-100 text-violet-600 font-bold text-sm flex items-center justify-center hover:bg-violet-200 transition-all"
-                    >
-                      +
-                    </button>
+                    <button onClick={() => weeklyGoals.addBookPages(wk, 5)}
+                      className="w-6 h-6 rounded-md bg-violet-100 text-violet-600 font-bold text-sm flex items-center justify-center hover:bg-violet-200 transition-all">+</button>
                   </div>
                 </div>
+
+                {/* Meditation */}
+                <MacroCounterRow
+                  emoji="🧘" label="Meditação" value={wData.meditationSessions} target={3} done={meditationDone}
+                  onAdd={() => weeklyGoals.addMeditation(wk)} onRemove={() => weeklyGoals.removeMeditation(wk)}
+                />
               </div>
             )}
           </div>

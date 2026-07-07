@@ -213,6 +213,10 @@ export default function Home() {
                     onToggleSoda={date => weeklyGoals.toggleNoSodaDay(weekKey, date)}
                     onAddGym={() => weeklyGoals.addGymSession(weekKey)}
                     onRemoveGym={() => weeklyGoals.removeGymSession(weekKey)}
+                    onAddPages={p => weeklyGoals.addBookPages(weekKey, p)}
+                    onRemovePages={p => weeklyGoals.removeBookPages(weekKey, p)}
+                    onAddMeditation={() => weeklyGoals.addMeditation(weekKey)}
+                    onRemoveMeditation={() => weeklyGoals.removeMeditation(weekKey)}
                   />
                 )}
 

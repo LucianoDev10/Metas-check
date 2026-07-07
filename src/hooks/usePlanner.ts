@@ -1,35 +1,34 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 const STORAGE_KEY = 'planner-checks';
 
-type ChecksStore = Record<string, string[]>; // date -> block ids
+type ChecksStore = Record<string, string[]>;
 
-function load(): ChecksStore {
+function readStorage(): ChecksStore {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
+  } catch { return {}; }
+}
+
+function writeStorage(store: ChecksStore) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch {}
 }
 
 export function usePlanner(date: string) {
   const [store, setStore] = useState<ChecksStore>({});
   const [loaded, setLoaded] = useState(false);
+  const initRef = useRef(false);
 
   useEffect(() => {
-    setStore(load());
+    // Guard against React Strict Mode double-invoke
+    if (initRef.current) return;
+    initRef.current = true;
+    setStore(readStorage());
     setLoaded(true);
   }, []);
-
-  useEffect(() => {
-    if (!loaded) return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-  }, [store, loaded]);
-
-  const checked = store[date] ?? [];
 
   const toggle = useCallback((blockId: string) => {
     setStore(prev => {
@@ -37,11 +36,15 @@ export function usePlanner(date: string) {
       const next = current.includes(blockId)
         ? current.filter(id => id !== blockId)
         : [...current, blockId];
-      return { ...prev, [date]: next };
+      const newStore = { ...prev, [date]: next };
+      writeStorage(newStore); // synchronous — never lost
+      return newStore;
     });
   }, [date]);
 
-  const isChecked = useCallback((blockId: string) => checked.includes(blockId), [checked]);
+  const isChecked = useCallback((blockId: string) => {
+    return (store[date] ?? []).includes(blockId);
+  }, [store, date]);
 
-  return { checked, toggle, isChecked, loaded };
+  return { toggle, isChecked, loaded };
 }
